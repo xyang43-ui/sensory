@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>sensory</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root {
+      /* Virtual stage design size */
+      --stage-w: 1280;
+      --stage-h: 720;
+    }
+
+    html, body {
+      height: 100%;
+    }
+    body {
+      margin: 0;
+      background: #000;
+      overflow: hidden;
+      cursor: none;
+    }
+
+    /* Stage wrapper: scaled responsively */
+    .stage-wrap {
+      position: fixed;
+      left: 50%;
+      bottom: 0;
+      transform: translateX(-50%) scale(1);
+      transform-origin: center bottom;
+      z-index: 1;
+    }
+
+    .stage {
+      position: relative;
+      width: calc(var(--stage-w) * 1px);
+      height: calc(var(--stage-h) * 1px);
+      overflow: visible;
+    }
+
+    /* Elements */
+    #ground, #box {
+      position: absolute;
+      display: none;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+
+    /* Ground at bottom center */
+    #ground {
+      left: calc(var(--stage-w) * 0.5px);
+      transform: translateX(-50%);
+      bottom: 50px;
+      width: 900px;
+      z-index: 5;
+    }
+
+    /* Box above ground */
+    #box {
+      left: calc(var(--stage-w) * 0.5px);
+      transform: translateX(-50%);
+      bottom: 220px;
+      width: 500px;
+      z-index: 10;
+      cursor: pointer;
+    }
+
+    /* Hand cursor */
+    #hand {
+      position: fixed;
+      width: 150px;
+      display: none;
+      pointer-events: none;
+      z-index: 100;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+
+    /* Jumpscare fullscreen overlay */
+    #jumpscare {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 100vw;
+      height: 100vh;
+      object-fit: contain;
+      z-index: 1000;
+      display: none;
+      animation: shake 0.1s infinite, flicker 0.2s infinite;
+    }
+
+    @keyframes shake {
+      0% { transform: translate(-50%, -50%) translate(0, 0); }
+      20% { transform: translate(-50%, -50%) translate(-20px, 18px); }
+      40% { transform: translate(-50%, -50%) translate(20px, -18px); }
+      60% { transform: translate(-50%, -50%) translate(-18px, -22px); }
+      80% { transform: translate(-50%, -50%) translate(18px, 20px); }
+      100% { transform: translate(-50%, -50%) translate(0, 0); }
+    }
+    @keyframes flicker {
+      0%, 100% { opacity: 1; }
+      50% { opacity: .58; }
+    }
+
+    /* Start overlay */
+    #startOverlay {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      background: black;
+      color: white;
+      font-size: 20px;
+      z-index: 2000;
+      user-select: none;
+    }
+
+    @media (max-width: 480px) {
+      #hand { width: 64px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Start overlay -->
+  <div id="startOverlay">Click anywhere to start</div>
+
+  <!-- Stage -->
+  <div class="stage-wrap" id="stageWrap">
+    <div class="stage" id="stage">
+      <img id="ground" src="Asset 1.svg" alt="Ground">
+      <img id="box" src="Asset 4.svg" alt="Box">
+    </div>
+  </div>
+
+  <!-- Hand cursor -->
+  <img id="hand" src="Asset 5.svg" alt="Hand">
+
+  <!-- Jumpscare -->
+  <img id="jumpscare" src="" alt="Scare">
+
+  <audio id="screamer"></audio>
+
+  <script>
+    const stageWrap   = document.getElementById('stageWrap');
+    const stage       = document.getElementById('stage');
+    const ground      = document.getElementById('ground');
+    const box         = document.getElementById('box');
+    const hand        = document.getElementById('hand');
+    const jumpscare   = document.getElementById('jumpscare');
+    const screamer    = document.getElementById('screamer');
+    const startOverlay = document.getElementById('startOverlay');
+
+    const STAGE_W = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--stage-w')) || 1280;
+    const STAGE_H = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--stage-h')) || 720;
+
+    // Jumpscare assets
+    const scareImages = [
+      "anime-uzumaki (1).gif",
+      "anime-uzumaki (2).gif",
+      "anime-uzumaki (3).gif",
+      "anime-uzumaki (4).gif"
+    ];
+    const scareSounds = [
+      "yooooooooooo-(japanese-chinese-funny-scream)-sound-effect-for-e-made-with-Voicemod.mp3"
+    ];
+    const scareDurationMs = 10000; // 10s minimum
+
+    let started = false;
+    let scareCooldown = false;
+
+    // Responsive stage scaling
+    function fitStage() {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const scale = Math.min(vw / STAGE_W, vh / STAGE_H);
+      stageWrap.style.transform = `translateX(-50%) scale(${scale})`;
+      stageWrap.style.width  = STAGE_W + 'px';
+      stageWrap.style.height = STAGE_H + 'px';
+    }
+    window.addEventListener('resize', fitStage);
+    fitStage();
+
+    // First click to start
+    function start() {
+      if (started) return;
+      started = true;
+      startOverlay.style.display = 'none';
+      ground.style.display = 'block';
+      setTimeout(() => { box.style.display = 'block'; }, 700);
+      hand.style.display = 'block';
+    }
+    startOverlay.addEventListener('click', start);
+    document.addEventListener('click', () => { if (!started) start(); }, { once: true });
+
+    // Hand cursor follow
+    document.addEventListener('mousemove', (e) => {
+      hand.style.left = e.clientX + 'px';
+      hand.style.top  = e.clientY + 'px';
+    });
+
+    // Jumpscare trigger
+    box.addEventListener('click', () => {
+      if (scareCooldown) return;
+      scareCooldown = true;
+
+      const img = scareImages[Math.floor(Math.random() * scareImages.length)];
+      jumpscare.src = img;
+      jumpscare.style.display = 'block';
+
+      const snd = scareSounds[0];
+      screamer.src = snd;
+      screamer.play().catch(()=>{});
+
+      if (navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 400]);
+
+      setTimeout(() => {
+        jumpscare.style.display = 'none';
+        scareCooldown = false;
+      }, scareDurationMs);
+    });
+  </script>
+</body>
+</html>
